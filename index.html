@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Vent · Port de Mataró</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --sea:    #0a1628;
+    --deep:   #081220;
+    --wave:   #0e4d7a;
+    --foam:   #1a9bd7;
+    --white:  #e8f4fb;
+    --muted:  #4a7a9b;
+    --calm:   #2ecc71;
+    --breeze: #f39c12;
+    --strong: #e74c3c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--deep);
+    color: var(--white);
+    font-family: 'Space Grotesk', sans-serif;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 12px 20px;
+    min-height: 100dvh;
+  }
+
+  header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(26,155,215,0.2);
+  }
+
+  .station-name {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .station-name span { color: var(--foam); }
+
+  .update-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--calm);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .dot.error { background: var(--strong); animation: none; }
+
+  @keyframes pulse {
+    0%,100%{opacity:1;transform:scale(1)}
+    50%{opacity:.4;transform:scale(.8)}
+  }
+
+  .compass-wrap {
+    position: relative;
+    width: min(260px, 62vw);
+    height: min(260px, 62vw);
+    flex-shrink: 0;
+  }
+
+  canvas#compass {
+    width: 100%; height: 100%;
+    filter: drop-shadow(0 0 24px rgba(26,155,215,0.25));
+  }
+
+  .speed-block { text-align: center; line-height: 1; }
+
+  .speed-value {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(56px, 18vw, 80px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--white);
+    transition: color 0.6s;
+  }
+
+  .speed-unit {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    margin-top: 2px;
+  }
+
+  .direction-label {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    color: var(--foam);
+    margin-top: 6px;
+    text-transform: uppercase;
+  }
+
+  .data-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  .data-card {
+    background: rgba(14,77,122,0.2);
+    border: 1px solid rgba(26,155,215,0.12);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+
+  .data-label {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+
+  .data-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--white);
+  }
+
+  .data-sub { font-size: 9px; color: var(--muted); margin-top: 2px; }
+
+  .beaufort-wrap { width: 100%; }
+
+  .bf-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .bf-label {
+    font-size: 9px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .bf-scale {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--foam);
+  }
+
+  .bf-desc { font-size: 10px; color: var(--white); font-weight: 600; }
+
+  .bf-bar-track {
+    width: 100%; height: 6px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 3px; overflow: hidden;
+  }
+
+  .bf-bar-fill {
+    height: 100%; border-radius: 3px;
+    background: var(--calm);
+    transition: width 0.8s ease, background 0.6s;
+    width: 0%;
+  }
+
+  #status-msg {
+    font-size: 11px; color: var(--muted);
+    text-align: center; min-height: 16px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--foam), transparent);
+    opacity: 0.3;
+    animation: wave 4s ease-in-out infinite;
+  }
+
+  @keyframes wave {
+    0%,100%{transform:scaleX(1);opacity:.3}
+    50%{transform:scaleX(1.05);opacity:.6}
+  }
+
+  .loading-overlay {
+    position: fixed; inset: 0;
+    background: var(--deep);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; z-index: 99;
+    transition: opacity 0.5s;
+  }
+  .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+
+  .loading-spinner {
+    width: 40px; height: 40px;
+    border: 3px solid rgba(26,155,215,0.2);
+    border-top-color: var(--foam);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text { font-size: 12px; color: var(--muted); letter-spacing: 0.1em; }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loader">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Connectant…</div>
+</div>
+
+<header>
+  <div class="station-name">⚓ Port de <span>Mataró</span></div>
+  <div class="update-badge">
+    <div class="dot" id="status-dot"></div>
+    <span id="last-update">–</span>
+  </div>
+</header>
+
+<div class="compass-wrap">
+  <canvas id="compass" width="520" height="520"></canvas>
+</div>
+
+<div class="speed-block">
+  <div class="speed-value" id="wspd">–</div>
+  <div class="speed-unit">nusos · velocitat del vent</div>
+  <div class="direction-label" id="wdir-text">–</div>
+</div>
+
+<div class="data-grid">
+  <div class="data-card">
+    <div class="data-label">Ratxa màx</div>
+    <div class="data-val" id="wspdhi">–</div>
+    <div class="data-sub">nusos</div>
+  </div>
+  <div class="data-card">
+    <div class="data-label">Direcció</div>
+    <div class="data-val" id="wdiravg-text" style="font-size:16px;padding-top:3px">–</div>
+    <div class="data-sub" id="wdir-deg">graus</div>
+  </div>
+  <div class="data-card">
+    <div class="data-label">Temperatura</div>
+    <div class="data-val" id="temp">–</div>
+    <div class="data-sub">°C</div>
+  </div>
+</div>
+
+<div class="beaufort-wrap">
+  <div class="bf-header">
+    <span class="bf-label">Escala Beaufort</span>
+    <span class="bf-scale">BF <span id="bf-num">–</span></span>
+    <span class="bf-desc" id="bf-desc">–</span>
+  </div>
+  <div class="bf-bar-track">
+    <div class="bf-bar-fill" id="bf-bar"></div>
+  </div>
+</div>
+
+<div id="status-msg">Carregant dades…</div>
+
+<script>
+// Port de Mataró coordinates
+const LAT = 41.5267;
+const LON = 2.4436;
+
+// Open-Meteo API — free, no key needed
+const API = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=Europe%2FMadrid`;
+
+// Beaufort thresholds in knots
+const BF = [
+  [0,   1,   'Calma',        '#2ecc71'],
+  [1,   3,   'Ventolina',    '#27ae60'],
+  [3,   6,   'Brisa lleu',   '#2ecc71'],
+  [6,   10,  'Brisa feble',  '#f1c40f'],
+  [10,  16,  'Brisa mod.',   '#f39c12'],
+  [16,  21,  'Brisa fresca', '#e67e22'],
+  [21,  27,  'Brisa forta',  '#e74c3c'],
+  [27,  33,  'Vent fort',    '#c0392b'],
+  [33,  40,  'Temporal',     '#9b59b6'],
+  [40,  47,  'Fort temporal','#8e44ad'],
+  [47,  55,  'Temporal dur', '#6c3483'],
+  [55,  63,  'Tempesta',     '#4a235a'],
+  [63,  999, 'Huracà',       '#1a0a2e'],
+];
+
+const DIRS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+
+function degToDir(d) { return DIRS[Math.round(d / 22.5) % 16]; }
+
+function getBF(kmh) {
+  for (let i = 0; i < BF.length; i++) {
+    if (kmh < BF[i][1]) return { num: i, desc: BF[i][2], color: BF[i][3] };
+  }
+  return { num: 12, desc: 'Huracà', color: '#1a0a2e' };
+}
+
+// Canvas compass
+const canvas = document.getElementById('compass');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height, CX = W/2, CY = H/2, R = W/2 - 20;
+
+let currentDir = 0, targetDir = 0;
+
+function lerp(a, b, t) {
+  let d = b - a;
+  while (d > 180) d -= 360;
+  while (d < -180) d += 360;
+  return a + d * t;
+}
+
+function drawCompass(dir) {
+  ctx.clearRect(0, 0, W, H);
+
+  // Outer ring
+  ctx.beginPath();
+  ctx.arc(CX, CY, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(26,155,215,0.15)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Ticks
+  for (let i = 0; i < 360; i += 5) {
+    const rad = (i - 90) * Math.PI / 180;
+    const isMajor = i % 45 === 0;
+    const isMed   = i % 15 === 0;
+    const len = isMajor ? 18 : isMed ? 10 : 5;
+    ctx.beginPath();
+    ctx.moveTo(CX + Math.cos(rad) * (R - 2 - len), CY + Math.sin(rad) * (R - 2 - len));
+    ctx.lineTo(CX + Math.cos(rad) * (R - 2),       CY + Math.sin(rad) * (R - 2));
+    ctx.strokeStyle = isMajor ? 'rgba(26,155,215,0.7)' : 'rgba(26,155,215,0.25)';
+    ctx.lineWidth = isMajor ? 2 : 1;
+    ctx.stroke();
+  }
+
+  // Cardinals
+  const cards = [['N',0],['E',90],['S',180],['O',270]];
+  ctx.font = 'bold 22px Space Grotesk, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  cards.forEach(([label, deg]) => {
+    const rad = (deg - 90) * Math.PI / 180;
+    ctx.fillStyle = label === 'N' ? '#1a9bd7' : 'rgba(232,244,251,0.55)';
+    ctx.fillText(label, CX + Math.cos(rad) * (R - 42), CY + Math.sin(rad) * (R - 42));
+  });
+
+  // Arrow
+  const rad = (dir - 90) * Math.PI / 180;
+  const arrowLen = R * 0.52;
+
+  ctx.save();
+  ctx.shadowColor = '#1a9bd7';
+  ctx.shadowBlur = 18;
+
+  ctx.beginPath();
+  ctx.moveTo(CX - Math.cos(rad) * arrowLen * 0.3, CY - Math.sin(rad) * arrowLen * 0.3);
+  ctx.lineTo(CX + Math.cos(rad) * arrowLen, CY + Math.sin(rad) * arrowLen);
+  ctx.strokeStyle = '#1a9bd7';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  const tipX = CX + Math.cos(rad) * arrowLen;
+  const tipY = CY + Math.sin(rad) * arrowLen;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(tipX + Math.cos(rad + Math.PI * 0.8) * 30, tipY + Math.sin(rad + Math.PI * 0.8) * 30);
+  ctx.lineTo(tipX + Math.cos(rad - Math.PI * 0.8) * 30, tipY + Math.sin(rad - Math.PI * 0.8) * 30);
+  ctx.closePath();
+  ctx.fillStyle = '#1a9bd7';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(CX, CY, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#e8f4fb';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function animate() {
+  currentDir = lerp(currentDir, targetDir, 0.08);
+  drawCompass(currentDir);
+  requestAnimationFrame(animate);
+}
+animate();
+
+// Fetch from Open-Meteo
+async function fetchWind() {
+  const dot = document.getElementById('status-dot');
+  const statusMsg = document.getElementById('status-msg');
+
+  try {
+    const res = await fetch(API);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    const c = data.current;
+    const wspd = Math.round(c.wind_speed_10m);
+    const wdir = Math.round(c.wind_direction_10m);
+    const wgust = Math.round(c.wind_gusts_10m);
+    const temp = Math.round(c.temperature_2m * 10) / 10;
+    const time = c.time;
+
+    // Update compass
+    targetDir = wdir;
+
+    // Speed
+    const bf = getBF(wspd);
+    document.getElementById('wspd').textContent = wspd;
+    document.getElementById('wspd').style.color = bf.color;
+    document.getElementById('wdir-text').textContent = `${degToDir(wdir)} · ${wdir}°`;
+
+    // Cards
+    document.getElementById('wspdhi').textContent = wgust;
+    document.getElementById('wdiravg-text').textContent = degToDir(wdir);
+    document.getElementById('wdir-deg').textContent = `${wdir}°`;
+    document.getElementById('temp').textContent = temp;
+
+    // Beaufort
+    document.getElementById('bf-num').textContent = bf.num;
+    document.getElementById('bf-desc').textContent = bf.desc;
+    document.getElementById('bf-bar').style.width = `${(bf.num / 12) * 100}%`;
+    document.getElementById('bf-bar').style.background = bf.color;
+
+    // Status
+    const t = new Date(time);
+    const hm = t.toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('last-update').textContent = hm;
+    dot.className = 'dot';
+    statusMsg.textContent = 'Open-Meteo · Coordenades Port de Mataró';
+
+  } catch (err) {
+    document.getElementById('status-dot').className = 'dot error';
+    document.getElementById('status-msg').textContent = `Error: ${err.message}`;
+  }
+
+  document.getElementById('loader').classList.add('hidden');
+}
+
+fetchWind();
+setInterval(fetchWind, 10 * 60 * 1000); // cada 10 min
+
+document.addEventListener('click', () => {
+  document.getElementById('status-msg').textContent = 'Actualitzant…';
+  fetchWind();
+});
+</script>
+</body>
+</html>
